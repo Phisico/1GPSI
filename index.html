@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Exame M6: Estruturas Dinâmicas - GPSI</title>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Fira+Code&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #0f172a; --sidebar: #1e293b; --primary: #3b82f6; --success: #10b981; --error: #ef4444; --text: #f1f5f9; }
+        body { margin: 0; font-family: 'Inter', sans-serif; display: flex; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden; }
+        
+        #login-screen { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+        .login-box { background: #1e293b; padding: 40px; border-radius: 20px; border: 2px solid var(--primary); text-align: center; width: 380px; }
+        
+        #lock-screen { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.98); z-index: 2000; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); }
+        
+        .sidebar { width: 320px; background: var(--sidebar); border-right: 1px solid #334155; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; background: #0f172a; border-bottom: 1px solid #334155; text-align: center; }
+        .score-display { font-size: 2.5rem; font-weight: 800; color: var(--success); }
+        
+        .questions-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .q-item { padding: 12px; margin-bottom: 8px; border-radius: 8px; background: #334155; cursor: pointer; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; border: 1px solid transparent; transition: 0.2s; }
+        .q-item.active { border-color: var(--primary); background: #1e293b; }
+        .q-item.done { border-left: 5px solid var(--success); opacity: 0.7; pointer-events: none; }
+        
+        .main-content { flex: 1; display: flex; flex-direction: column; padding: 20px; gap: 15px; overflow: hidden; }
+        .header-card { background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }
+        
+        .editor-box { flex: 1; display: flex; flex-direction: column; background: #000; border-radius: 12px; border: 1px solid #334155; overflow: hidden; }
+        .toolbar { padding: 10px 20px; background: #1f2937; display: flex; justify-content: space-between; align-items: center; }
+        
+        textarea { flex: 1; border: none; padding: 15px; font-family: 'Fira Code', monospace; font-size: 14px; background: transparent; color: #a5d6ff; outline: none; resize: none; }
+        .console { height: 180px; background: #000; border-radius: 12px; border: 1px solid #334155; padding: 15px; font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #10b981; overflow-y: auto; white-space: pre-wrap; transition: background 0.3s; }
+        
+        button { border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 700; color: white; }
+        .btn-run { background: #4b5563; }
+        .btn-submit { background: var(--primary); }
+        input { padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; width: 85%; margin-bottom: 15px; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2 style="color:var(--primary); margin:0 0 20px 0;">M6 GPSI - EXAME</h2>
+        <input type="text" id="aluno-nome" placeholder="Nome do Aluno">
+        <input type="password" id="test-pass" placeholder="Password: 1GPSI">
+        <button onclick="iniciarExame()" class="btn-submit" style="width:92%;">ENTRAR</button>
+    </div>
+</div>
+
+<div id="lock-screen">
+    <div style="text-align:center; background:#1e293b; padding:40px; border-radius:20px; border:2px solid var(--error);">
+        <h1 style="color:var(--error); margin:0;">BLOQUEADO</h1>
+        <p>Saída não autorizada detetada.</p>
+        <input type="password" id="unlock-pass" placeholder="Password Prof">
+        <button onclick="unlock()" class="btn-submit">DESBLOQUEAR</button>
+    </div>
+</div>
+
+<div class="sidebar">
+    <div class="sidebar-header">
+        <div class="score-display" id="total-score">0.0</div>
+        <div id="display-name" style="color:var(--primary); font-size:0.8rem; font-weight:bold;">---</div>
+    </div>
+    <div class="questions-list" id="q-list"></div>
+    <div style="padding:10px; text-align:center;">/*<button onclick="resetLocal()" style="background:none; color:var(--error); font-size:10px; text-decoration:underline;">Reset Local (Prof)</button></div>*/
+</div>
+
+<div class="main-content">
+    <div class="header-card">
+        <h3 id="q-title" style="margin:0; color:var(--primary);">Seleciona um exercício</h3>
+        <p id="q-desc" style="color:#94a3b8; font-size:0.9rem; margin-top:10px;">Enunciado aparecerá aqui...</p>
+    </div>
+    <div class="editor-box">
+        <div class="toolbar">
+            <span style="color:#94a3b8; font-size:0.75rem;">PYTHON 3</span>
+            <div style="display:flex; gap:10px;">
+                <button class="btn-run" onclick="rodarCodigo()">RUN</button>
+                <button class="btn-submit" onclick="submeter()">SUBMETER</button>
+            </div>
+        </div>
+        <textarea id="editor" spellcheck="false" placeholder="# Escreve o teu código..."></textarea>
+    </div>
+    <div id="console-output" class="console">Aguardando...</div>
+</div>
+
+<script>
+    const PASS_INICIO = "1GPSI";
+    const PASS_PROF = "tone";
+
+    const questoes = [
+        { t: "Pertença em Sets", d: "Verifica se 'Eric' está no set 'friends'. Usa o operador 'in'.", r: "True" },
+        { t: "União de Sets", d: "Imprime a união (|) entre os sets 'friends' e 'my_friends'.", r: "union" },
+        { t: "Interseção", d: "Imprime os elementos comuns (&) entre 'friends' e 'my_friends'.", r: "Graham" },
+        { t: "Diferença", d: "Imprime os nomes que estão em 'friends' mas NÃO em 'my_friends' (-).", r: "Terry" },
+        { t: "Diferença Simétrica", d: "Imprime os nomes que aparecem apenas em UM dos sets (^).", r: "Loretta" },
+        { t: "Set de uma Lista", d: "A lista 'cars' tem duplicados. Converte-a num set e imprime.", r: "911" },
+        { t: "Dicionário: Valor", d: "Cria d={'nota': 20}. Imprime d['nota'].", r: "20" },
+        { t: "Dicionário: Update", d: "Adiciona 'm': 6 ao dicionário d={'a':1} e imprime d.", r: "m" },
+        { t: "Comprimento", d: "Imprime o total de elementos (len) da lista 'cars'.", r: "11" },
+        { t: "Ordenar", d: "Imprime a lista 'cars' ordenada alfabeticamente (sorted).", r: "328" },
+        { t: "Função: Texto", d: "Cria f(n): return 'Olá '+n. Imprime f('Eric').", r: "Olá Eric" },
+        { t: "Set Add", d: "Adiciona 'Rui' ao set 'friends' (.add) e imprime o set.", r: "Rui" },
+        { t: "Lista Index", d: "Imprime o elemento de índice 2 da lista 'cars'.", r: "V70" },
+        { t: "Dicionário Keys", d: "Imprime d.keys() do dicionário d={'x':1, 'y':2}.", r: "dict_keys" },
+        { t: "Função: Soma", d: "Cria soma(a,b): return a+b. Imprime soma(15,5).", r: "20" }
+    ];
+
+    let current = -1;
+    let state = { aluno: "", done: [], nota: 0 };
+
+    window.onload = () => {
+        const saved = localStorage.getItem('gpsi_m6_python');
+        if(saved) {
+            state = JSON.parse(saved);
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('display-name').innerText = state.aluno;
+            renderList();
+            updateScore();
+        }
+    };
+
+    function iniciarExame() {
+        const n = document.getElementById('aluno-nome').value;
+        if(n.length < 3 || document.getElementById('test-pass').value !== PASS_INICIO) return alert("Erro!");
+        state.aluno = n;
+        localStorage.setItem('gpsi_m6_python', JSON.stringify(state));
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('display-name').innerText = n;
+        renderList();
+    }
+
+    function renderList() {
+        const container = document.getElementById('q-list');
+        container.innerHTML = "";
+        questoes.forEach((q, i) => {
+            const isDone = state.done.includes(i);
+            const d = document.createElement('div');
+            d.className = `q-item ${isDone ? 'done' : ''} ${current === i ? 'active' : ''}`;
+            d.innerHTML = `<span>Q${i+1}</span> <span>${isDone ? '✅' : '⚪'}</span>`;
+            d.onclick = () => {
+                current = i;
+                document.getElementById('q-title').innerText = q.t;
+                document.getElementById('q-desc').innerText = q.d;
+                document.getElementById('editor').value = "";
+                document.getElementById('console-output').innerText = "Pronto.";
+                renderList();
+            };
+            container.appendChild(d);
+        });
+    }
+
+    function outf(t) { document.getElementById("console-output").innerText += t; }
+    function builtinRead(x) { return Sk.builtinFiles["files"][x]; }
+
+    function rodarCodigo() {
+        const out = document.getElementById('console-output');
+        out.innerText = "";
+        const code = document.getElementById('editor').value;
+        const setup = "friends={'John','Michael','Terry','Eric','Graham'}\nmy_friends={'Reg','Loretta','Colin','John','Graham'}\ncars=['900','420','V70','911','996','V90','911','911','S','328','900']\n";
+        
+        Sk.configure({ output: outf, read: builtinRead, __future__: Sk.python3 });
+        try { Sk.importMainWithBody("<stdin>", false, setup + code, true); } 
+        catch(e) { out.innerText = e.toString(); }
+    }
+
+    function submeter() {
+        if(current === -1) return;
+        rodarCodigo();
+        const cons = document.getElementById('console-output');
+        setTimeout(() => {
+            if(cons.innerText.toLowerCase().includes(questoes[current].r.toLowerCase())) {
+                if(!state.done.includes(current)) {
+                    state.done.push(current);
+                    state.nota += 1.33;
+                    localStorage.setItem('gpsi_m6_python', JSON.stringify(state));
+                }
+                cons.style.background = "#064e3b";
+                setTimeout(() => cons.style.background = "#000", 1000);
+                updateScore();
+                renderList();
+            }
+        }, 100);
+    }
+
+    function updateScore() {
+        document.getElementById('total-score').innerText = Math.min(20, state.nota).toFixed(1);
+    }
+
+    // SEGURANÇA ESTILO SQL
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === 'hidden' && state.aluno) {
+            document.getElementById('lock-screen').style.display = 'flex';
+        }
+    });
+
+    function unlock() {
+        if(document.getElementById('unlock-pass').value === PASS_PROF) {
+            document.getElementById('lock-screen').style.display = 'none';
+            document.getElementById('unlock-pass').value = "";
+        }
+    }
+
+    function resetLocal() {
+        if(confirm("Apagar tudo?")) { localStorage.clear(); location.reload(); }
+    }
+</script>
+</body>
+</html>
